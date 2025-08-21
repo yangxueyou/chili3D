@@ -304,4 +304,16 @@ export class ShapeFactory implements IShapeFactory {
             ),
         );
     }
+    classifyPoint(shape: IShape, point: XYZLike): Result<{ state: number; isOk: boolean; error: string }> {
+        try {
+            const result = wasm.ShapeFactory.classifyPoint(ensureOccShape(shape)[0], point);
+            return Result.ok({
+                state: result.state,
+                isOk: result.isOk,
+                error: result.error,
+            });
+        } catch (error) {
+            return Result.err(`Point classification failed: ${error}`);
+        }
+    }
 }

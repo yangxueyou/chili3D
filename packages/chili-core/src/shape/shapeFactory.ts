@@ -48,4 +48,5 @@ export interface IShapeFactory {
     removeSubShape(shape: IShape, subShapes: IShape[]): IShape;
     replaceSubShape(shape: IShape, subShape: IShape, newSubShape: IShape): IShape;
     curveProjection(curve: IEdge | IWire, targetFace: IFace, vec: XYZ): Result<IShape>;
+    classifyPoint(shape: IShape, point: XYZLike): Result<{ state: number; isOk: boolean; error: string }>;
 }

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>点分类功能测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-result {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .success {
+            background-color: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+        }
+        .error {
+            background-color: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+        }
+        .info {
+            background-color: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>点分类功能测试</h1>
+        <p>这个页面测试新添加的点分类功能，用于判断点是否在3D几何体的内部、外部或表面。</p>
+        
+        <button onclick="runTests()">运行测试</button>
+        <button onclick="clearResults()">清除结果</button>
+        
+        <div id="results"></div>
+    </div>
+
+    <script type="module">
+        let wasm = null;
+        
+        async function loadWasm() {
+            if (wasm) return wasm;
+            
+            try {
+                const initWasm = await import('./packages/chili-wasm/lib/chili-wasm.js');
+                wasm = await initWasm.default();
+                return wasm;
+            } catch (error) {
+                console.error('加载WASM失败:', error);
+                throw error;
+            }
+        }
+        
+        function addResult(message, type = 'info') {
+            const results = document.getElementById('results');
+            const div = document.createElement('div');
+            div.className = `test-result ${type}`;
+            div.innerHTML = message;
+            results.appendChild(div);
+        }
+        
+        function clearResults() {
+            document.getElementById('results').innerHTML = '';
+        }
+        
+        async function runTests() {
+            clearResults();
+            addResult('正在加载WASM模块...', 'info');
+            
+            try {
+                const wasm = await loadWasm();
+                addResult('WASM模块加载成功！', 'success');
+                
+                // 测试1: 立方体点分类
+                addResult('开始测试立方体点分类...', 'info');
+                
+                let location = { x: 0, y: 0, z: 0 };
+                let direction = { x: 0, y: 0, z: 1 };
+                let xDirection = { x: 1, y: 0, z: 0 };
+                let ax3 = { location, direction, xDirection };
+                let box = wasm.ShapeFactory.box(ax3, 10, 10, 10).shape;
+                
+                // 测试点在立方体内部
+                let pointInside = { x: 5, y: 5, z: 5 };
+                let resultInside = wasm.ShapeFactory.classifyPoint(box, pointInside);
+                if (resultInside.isOk && resultInside.state === 1) {
+                    addResult('✓ 点在立方体内部测试通过', 'success');
+                } else {
+                    addResult(`✗ 点在立方体内部测试失败: state=${resultInside.state}, error=${resultInside.error}`, 'error');
+                }
+                
+                // 测试点在立方体外部
+                let pointOutside = { x: 15, y: 15, z: 15 };
+                let resultOutside = wasm.ShapeFactory.classifyPoint(box, pointOutside);
+                if (resultOutside.isOk && resultOutside.state === 0) {
+                    addResult('✓ 点在立方体外部测试通过', 'success');
+                } else {
+                    addResult(`✗ 点在立方体外部测试失败: state=${resultOutside.state}, error=${resultOutside.error}`, 'error');
+                }
+                
+                // 测试点在立方体表面
+                let pointOnSurface = { x: 5, y: 5, z: 10 };
+                let resultOnSurface = wasm.ShapeFactory.classifyPoint(box, pointOnSurface);
+                if (resultOnSurface.isOk && resultOnSurface.state === 2) {
+                    addResult('✓ 点在立方体表面测试通过', 'success');
+                } else {
+                    addResult(`✗ 点在立方体表面测试失败: state=${resultOnSurface.state}, error=${resultOnSurface.error}`, 'error');
+                }
+                
+                // 测试2: 球体点分类
+                addResult('开始测试球体点分类...', 'info');
+                
+                let sphereCenter = { x: 0, y: 0, z: 0 };
+                let sphere = wasm.ShapeFactory.sphere(sphereCenter, 5).shape;
+                
+                // 测试点在球体内部
+                let pointInSphere = { x: 2, y: 2, z: 2 };
+                let resultInSphere = wasm.ShapeFactory.classifyPoint(sphere, pointInSphere);
+                if (resultInSphere.isOk && resultInSphere.state === 1) {
+                    addResult('✓ 点在球体内部测试通过', 'success');
+                } else {
+                    addResult(`✗ 点在球体内部测试失败: state=${resultInSphere.state}, error=${resultInSphere.error}`, 'error');
+                }
+                
+                // 测试点在球体外部
+                let pointOutSphere = { x: 10, y: 10, z: 10 };
+                let resultOutSphere = wasm.ShapeFactory.classifyPoint(sphere, pointOutSphere);
+                if (resultOutSphere.isOk && resultOutSphere.state === 0) {
+                    addResult('✓ 点在球体外部测试通过', 'success');
+                } else {
+                    addResult(`✗ 点在球体外部测试失败: state=${resultOutSphere.state}, error=${resultOutSphere.error}`, 'error');
+                }
+                
+                addResult('所有测试完成！', 'success');
+                
+            } catch (error) {
+                addResult(`测试失败: ${error.message}`, 'error');
+                console.error('测试错误:', error);
+            }
+        }
+        
+        // 将函数暴露到全局作用域
+        window.runTests = runTests;
+        window.clearResults = clearResults;
+    </script>
+</body>
+</html> 

@@ -5,6 +5,7 @@ export * from "./break";
 export * from "./brush";
 export * from "./chamfer";
 export * from "./explode";
+export * from "./featurePoint";
 export * from "./fillet";
 export * from "./mirror";
 export * from "./move";

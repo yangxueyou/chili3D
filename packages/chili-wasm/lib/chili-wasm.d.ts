@@ -26,6 +26,13 @@ export interface ShapeResult extends ClassHandle {
     shape: TopoDS_Shape;
 }
 
+export interface PointClassificationResult extends ClassHandle {
+    state: number;
+    isOk: boolean;
+    get error(): string;
+    set error(value: EmbindString);
+}
+
 export interface ShapeFactory extends ClassHandle {}
 
 export interface Curve extends ClassHandle {}
@@ -584,6 +591,7 @@ interface EmbindModule {
         convertToIges(_0: Array<TopoDS_Shape>): string;
     };
     ShapeResult: {};
+    PointClassificationResult: {};
     ShapeFactory: {
         makeThickSolidBySimple(_0: TopoDS_Shape, _1: number): ShapeResult;
         curveProjection(_0: TopoDS_Shape, _1: TopoDS_Shape, _2: gp_Dir): ShapeResult;
@@ -611,6 +619,7 @@ interface EmbindModule {
         arc(_0: Vector3, _1: Vector3, _2: Vector3, _3: number): ShapeResult;
         point(_0: Vector3): ShapeResult;
         line(_0: Vector3, _1: Vector3): ShapeResult;
+        classifyPoint(_0: TopoDS_Shape, _1: Vector3): PointClassificationResult;
         revolve(_0: TopoDS_Shape, _1: Ax1, _2: number): ShapeResult;
         box(_0: Pln, _1: number, _2: number, _3: number): ShapeResult;
         pyramid(_0: Pln, _1: number, _2: number, _3: number): ShapeResult;

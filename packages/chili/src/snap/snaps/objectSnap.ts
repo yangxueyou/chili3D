@@ -19,7 +19,6 @@ import {
 } from "chili-core";
 import { MouseAndDetected, SnapResult } from "../snap";
 import { BaseSnap } from "./baseSnap";
-import { FeaturePointStrategy } from "./featurePointStrategy";
 
 interface InvisibleSnapInfo {
     view: IView;
@@ -28,7 +27,6 @@ interface InvisibleSnapInfo {
 }
 
 export class ObjectSnap extends BaseSnap {
-    private readonly _featureStrategy: FeaturePointStrategy;
     private readonly _intersectionInfos: Map<string, SnapResult[]>;
     private readonly _invisibleInfos: Map<VisualShapeData, InvisibleSnapInfo>;
     private _lastDetected?: [IView, SnapResult];
@@ -39,7 +37,6 @@ export class ObjectSnap extends BaseSnap {
         referencePoint?: () => XYZ,
     ) {
         super(referencePoint);
-        this._featureStrategy = new FeaturePointStrategy(_snapType);
         this._intersectionInfos = new Map();
         this._invisibleInfos = new Map();
         Config.instance.onPropertyChanged(this.onSnapTypeChanged);
@@ -51,7 +48,6 @@ export class ObjectSnap extends BaseSnap {
             info.displays.forEach((x) => info.view.document.visual.context.removeMesh(x));
         });
         this.removeHint();
-        this._featureStrategy.clear();
         Config.instance.removePropertyChanged(this.onSnapTypeChanged);
     }
 
@@ -65,7 +61,6 @@ export class ObjectSnap extends BaseSnap {
     private readonly onSnapTypeChanged = (property: keyof Config) => {
         if (property === "snapType" || property === "enableSnap") {
             this._snapType = Config.instance.snapType;
-            this._featureStrategy.updateSnapType(this._snapType);
             this._intersectionInfos.clear();
         }
     };
@@ -99,10 +94,9 @@ export class ObjectSnap extends BaseSnap {
     }
 
     private snapOnShape(view: IView, x: number, y: number, shapes: VisualShapeData[]) {
-        const featurePoints = this._featureStrategy.getFeaturePoints(view, shapes[0]);
         const perpendiculars = this.findPerpendicular(view, shapes[0]);
         const intersections = this.getIntersections(view, shapes[0], shapes);
-        const ordered = [...featurePoints, ...perpendiculars, ...intersections].sort((a, b) =>
+        const ordered = [...perpendiculars, ...intersections].sort((a, b) =>
             this.sortSnaps(view, x, y, a, b),
         );
 

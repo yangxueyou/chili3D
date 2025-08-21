@@ -17,6 +17,7 @@
 #include <BRepBuilderAPI_MakeSolid.hxx>
 #include <BRepBuilderAPI_MakeVertex.hxx>
 #include <BRepBuilderAPI_MakeWire.hxx>
+#include <BRepClass3d_SolidClassifier.hxx>
 #include <BRepFilletAPI_MakeChamfer.hxx>
 #include <BRepFilletAPI_MakeFillet.hxx>
 #include <BRepOffsetAPI_MakePipe.hxx>
@@ -32,6 +33,7 @@
 #include <Geom_BezierCurve.hxx>
 #include <ShapeAnalysis_Edge.hxx>
 #include <ShapeAnalysis_WireOrder.hxx>
+#include <TopAbs_State.hxx>
 #include <TopoDS.hxx>
 #include <TopoDS_Shape.hxx>
 #include <gp_Ax2.hxx>
@@ -41,6 +43,12 @@ using namespace emscripten;
 
 struct ShapeResult {
     TopoDS_Shape shape;
+    bool isOk;
+    std::string error;
+};
+
+struct PointClassificationResult {
+    int state; // 0: OUT, 1: IN, 2: ON
     bool isOk;
     std::string error;
 };
@@ -524,6 +532,34 @@ public:
         }
         return ShapeResult { curveProjection.Shape(), true, "" };
     }
+
+    static PointClassificationResult classifyPoint(const TopoDS_Shape& shape, const Vector3& point)
+    {
+        try {
+            // 使用 BRepClass3d_SolidClassifier 对点进行分类
+            BRepClass3d_SolidClassifier classifier(shape);
+            classifier.Perform(Vector3::toPnt(point), 1e-6);
+
+            // 获取分类结果
+            TopAbs_State state = classifier.State();
+
+            // 将 TopAbs_State 转换为整数
+            int stateInt;
+            if (state == TopAbs_IN) {
+                stateInt = 1; // 点在几何体内部
+            } else if (state == TopAbs_ON) {
+                stateInt = 2; // 点在几何体表面
+            } else if (state == TopAbs_OUT) {
+                stateInt = 0; // 点在几何体外部
+            } else {
+                return PointClassificationResult { 0, false, "Unknown classification state" };
+            }
+
+            return PointClassificationResult { stateInt, true, "" };
+        } catch (const std::exception& e) {
+            return PointClassificationResult { 0, false, std::string("Classification failed: ") + e.what() };
+        }
+    }
 };
 
 EMSCRIPTEN_BINDINGS(ShapeFactory)
@@ -532,6 +568,11 @@ EMSCRIPTEN_BINDINGS(ShapeFactory)
         .property("shape", &ShapeResult::shape, return_value_policy::reference())
         .property("isOk", &ShapeResult::isOk)
         .property("error", &ShapeResult::error);
+
+    class_<PointClassificationResult>("PointClassificationResult")
+        .property("state", &PointClassificationResult::state)
+        .property("isOk", &PointClassificationResult::isOk)
+        .property("error", &PointClassificationResult::error);
 
     class_<ShapeFactory>("ShapeFactory")
         .class_function("box", &ShapeFactory::box)
@@ -563,5 +604,6 @@ EMSCRIPTEN_BINDINGS(ShapeFactory)
         .class_function("combine", &ShapeFactory::combine)
         .class_function("fillet", &ShapeFactory::fillet)
         .class_function("chamfer", &ShapeFactory::chamfer)
-        .class_function("curveProjection", &ShapeFactory::curveProjection);
+        .class_function("curveProjection", &ShapeFactory::curveProjection)
+        .class_function("classifyPoint", &ShapeFactory::classifyPoint);
 }

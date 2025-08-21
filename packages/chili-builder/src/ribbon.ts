@@ -114,6 +114,7 @@ export const DefaultRibbon: RibbonTab[] = [
                     "modify.fillet",
                     "modify.chamfer",
                     "modify.removeFeature",
+                    "modify.featurePoint",
                 ],
             },
             {

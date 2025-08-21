@@ -7,6 +7,7 @@ import {
     FaceMeshData,
     GeometryNode,
     IShape,
+    IShapeMeshData,
     ISubShape,
     IVisualGeometry,
     Matrix4,
@@ -15,7 +16,7 @@ import {
     ShapeType,
 } from "chili-core";
 import { MeshUtils } from "chili-geo";
-import { Material, Mesh, MeshLambertMaterial } from "three";
+import { Material, Mesh, MeshLambertMaterial, Points } from "three";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial";
 import { LineSegments2 } from "three/examples/jsm/lines/LineSegments2";
 import { LineSegmentsGeometry } from "three/examples/jsm/lines/LineSegmentsGeometry";
@@ -30,6 +31,7 @@ export class ThreeGeometry extends ThreeVisualObject implements IVisualGeometry 
     private _faceMaterial: Material | Material[];
     private _edges?: LineSegments2;
     private _faces?: Mesh;
+    private _vertices?: Points;
 
     constructor(
         readonly geometryNode: GeometryNode,
@@ -75,6 +77,7 @@ export class ThreeGeometry extends ThreeVisualObject implements IVisualGeometry 
         const mesh = this.geometryNode.mesh;
         if (mesh?.faces?.position.length) this.initFaces(mesh.faces);
         if (mesh?.edges?.position.length) this.initEdges(mesh.edges);
+        if (this.isVertexMeshData(mesh)) this.initVertices(mesh);
     }
 
     override dispose() {
@@ -94,6 +97,11 @@ export class ThreeGeometry extends ThreeVisualObject implements IVisualGeometry 
             this._faces.geometry.dispose();
             this._faces = null as any;
         }
+        if (this._vertices) {
+            this.remove(this._vertices);
+            this._vertices.geometry.dispose();
+            this._vertices = null as any;
+        }
     }
 
     private initEdges(data: EdgeMeshData) {
@@ -109,6 +117,17 @@ export class ThreeGeometry extends ThreeVisualObject implements IVisualGeometry 
         this._faces = new Mesh(buff, this._faceMaterial);
         this._faces.layers.set(Constants.Layers.Solid);
         this.add(this._faces);
+    }
+
+    private isVertexMeshData(mesh: IShapeMeshData): boolean {
+        return (mesh as any)?.size !== undefined;
+    }
+
+    private initVertices(data: any) {
+        const points = ThreeGeometryFactory.createVertexGeometry(data);
+        this._vertices = points;
+        this._vertices.layers.set(Constants.Layers.Solid);
+        this.add(this._vertices);
     }
 
     setFacesMateiralTemperary(material: MeshLambertMaterial) {

@@ -140,6 +140,49 @@
 
             })
 
+            test("test point classification", (expect) => {
+                // 创建一个立方体（长宽高为 10）
+                let location = { x: 0, y: 0, z: 0 };
+                let direction = { x: 0, y: 0, z: 1 };
+                let xDirection = { x: 1, y: 0, z: 0 };
+                let ax3 = { location, direction, xDirection };
+                let box = wasm.ShapeFactory.box(ax3, 10, 10, 10).shape;
+
+                // 测试点在几何体内部
+                let pointInside = { x: 5, y: 5, z: 5 };
+                let resultInside = wasm.ShapeFactory.classifyPoint(box, pointInside);
+                expect(resultInside.isOk).toBe(true);
+                expect(resultInside.state).toBe(1); // IN
+
+                // 测试点在几何体外部
+                let pointOutside = { x: 15, y: 15, z: 15 };
+                let resultOutside = wasm.ShapeFactory.classifyPoint(box, pointOutside);
+                expect(resultOutside.isOk).toBe(true);
+                expect(resultOutside.state).toBe(0); // OUT
+
+                // 测试点在几何体表面
+                let pointOnSurface = { x: 5, y: 5, z: 10 };
+                let resultOnSurface = wasm.ShapeFactory.classifyPoint(box, pointOnSurface);
+                expect(resultOnSurface.isOk).toBe(true);
+                expect(resultOnSurface.state).toBe(2); // ON
+
+                // 测试球体
+                let sphereCenter = { x: 0, y: 0, z: 0 };
+                let sphere = wasm.ShapeFactory.sphere(sphereCenter, 5).shape;
+                
+                // 测试点在球体内部
+                let pointInSphere = { x: 2, y: 2, z: 2 };
+                let resultInSphere = wasm.ShapeFactory.classifyPoint(sphere, pointInSphere);
+                expect(resultInSphere.isOk).toBe(true);
+                expect(resultInSphere.state).toBe(1); // IN
+
+                // 测试点在球体外部
+                let pointOutSphere = { x: 10, y: 10, z: 10 };
+                let resultOutSphere = wasm.ShapeFactory.classifyPoint(sphere, pointOutSphere);
+                expect(resultOutSphere.isOk).toBe(true);
+                expect(resultOutSphere.state).toBe(0); // OUT
+            })
+
         }
     </script>
 
