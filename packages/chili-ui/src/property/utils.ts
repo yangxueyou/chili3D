@@ -1,9 +1,11 @@
 // Part of the Chili3d Project, under the AGPL-3.0 License.
 // See LICENSE file in the project root for full license information.
 
+import { EdgeNode } from "chili";
 import { IConverter, IDocument, Logger, Property, Texture } from "chili-core";
 import { CheckProperty } from "./check";
 import { ColorProperty } from "./colorProperty";
+import { EdgeFeaturePointProperty } from "./edgeFeaturePointProperty";
 import { InputProperty } from "./input";
 import { TextureProperty } from "./material/textureEditor";
 import { MaterialProperty } from "./materialProperty";
@@ -15,6 +17,11 @@ export function findPropertyControl(
     converter?: IConverter,
 ) {
     if (prop === undefined || objs.length === 0) return "";
+
+    // 特殊处理边节点的特征点数量属性
+    if (objs[0] instanceof EdgeNode && prop.name === "featurePointCount") {
+        return new EdgeFeaturePointProperty(document, objs, prop);
+    }
 
     if (prop.type === "color") {
         return new ColorProperty(document, objs, prop);

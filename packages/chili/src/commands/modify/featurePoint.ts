@@ -1,8 +1,19 @@
 // Part of the Chili3d Project, under the AGPL-3.0 License.
 // See LICENSE file in the project root for full license information.
 
-import { command, I18n, IEdge, IFace, IShape, ShapeType, Transaction, VisualState, XYZ } from "chili-core";
-import { PointNode } from "../../bodys";
+import {
+    command,
+    I18n,
+    IEdge,
+    IFace,
+    IShape,
+    PubSub,
+    ShapeType,
+    Transaction,
+    VisualState,
+    XYZ,
+} from "chili-core";
+import { EdgeNode, PointNode } from "../../bodys";
 import { SelectShapeStep } from "../../step/selectStep";
 import { MultistepCommand } from "../multistepCommand";
 // 用户点击界面上的 ribbon 按钮
@@ -58,31 +69,12 @@ export class FeaturePointCommand extends MultistepCommand {
 
         // 获取相交形状的所有边
         const edges = this.getAllEdges(intersectionShape);
+        console.log(edges, "---------------edges");
 
         if (edges.length === 0) {
-            // 如果没有边，尝试获取面的边界
-            const faces = this.getAllFaces(intersectionShape);
-            if (faces.length > 0) {
-                // 只在面的外轮廓线上创建点，避免在内部创建点
-                for (const [faceIndex, face] of faces.entries()) {
-                    try {
-                        // 获取面的外轮廓线
-                        const outerWire = face.outerWire();
-                        const wireEdges = outerWire.findSubShapes(ShapeType.Edge) as IEdge[];
-
-                        // 在外轮廓线的边上创建特征点
-                        for (const [edgeIndex, edge] of wireEdges.entries()) {
-                            await this.createFeaturePointsOnEdgeOptimized(
-                                edge,
-                                `注视特征点_${faceIndex + 1}_${edgeIndex + 1}`,
-                            );
-                        }
-                    } catch (error) {
-                        // 如果获取外轮廓线失败，跳过这个面
-                        console.warn("无法获取面的外轮廓线:", error);
-                    }
-                }
-            }
+            // 如果没有边，说明没有相交边界，弹窗提示
+            PubSub.default.pub("displayError", "选中的两个模型之间没有相交边界，无法创建特征点。");
+            return;
         } else {
             // 简化边界检测：直接在边上创建特征点
             // 过滤掉过短的边（可能是内部边）
@@ -98,8 +90,41 @@ export class FeaturePointCommand extends MultistepCommand {
                 }
             });
 
+            // 只对足够长的边创建边节点并添加到文档中
+            let edgeNodeIndex = 1;
             for (const [index, edge] of validEdges.entries()) {
-                await this.createFeaturePointsOnEdgeOptimized(edge, `注视特征点_${index + 1}`);
+                // 检查边的长度
+                try {
+                    const curve = edge.curve;
+                    const startParam = curve.firstParameter();
+                    const endParam = curve.lastParameter();
+                    const length = endParam - startParam;
+
+                    // 只对足够长的边创建EdgeNode（显示在项目和属性面板中）
+                    if (length > 0.05) {
+                        // 使用更严格的长度阈值，过滤掉更多短边
+                        const edgeNode = new EdgeNode(this.document, edge, `相交边_${edgeNodeIndex}`);
+                        this.document.addNode(edgeNode);
+
+                        // 在边上创建特征点
+                        await this.createFeaturePointsOnEdgeOptimized(
+                            edge,
+                            `注视特征点_${edgeNodeIndex}`,
+                            edgeNode,
+                        );
+                        edgeNodeIndex++;
+                    } else {
+                        // 对于太短的边，只创建特征点但不创建EdgeNode（不显示在项目和属性面板中）
+                        await this.createFeaturePointsOnEdgeOptimized(
+                            edge,
+                            `短边特征点_${index + 1}`,
+                            undefined,
+                            true,
+                        );
+                    }
+                } catch (error) {
+                    console.warn("处理边时出错:", error);
+                }
             }
         }
     }
@@ -135,18 +160,26 @@ export class FeaturePointCommand extends MultistepCommand {
         return faces;
     }
 
-    private async createFeaturePointsOnEdgeOptimized(edge: IEdge, baseName: string) {
+    private async createFeaturePointsOnEdgeOptimized(
+        edge: IEdge,
+        baseName: string,
+        edgeNode?: EdgeNode,
+        hidePoints: boolean = false,
+    ) {
         const curve = edge.curve;
         const startParam = curve.firstParameter();
         const endParam = curve.lastParameter();
 
-        // 创建4个特征点：起点、1/3点、2/3点、终点
-        const keyPoints = [
-            { param: startParam, name: "起点" },
-            { param: startParam + (endParam - startParam) * 0.33, name: "1/3点" },
-            { param: startParam + (endParam - startParam) * 0.67, name: "2/3点" },
-            { param: endParam, name: "终点" },
-        ];
+        // 使用边节点的特征点数量，如果没有边节点则使用默认值4
+        const featurePointCount = edgeNode?.featurePointCount || 4;
+
+        // 创建特征点
+        const keyPoints = [];
+        for (let i = 0; i < featurePointCount; i++) {
+            const param = startParam + (endParam - startParam) * (i / (featurePointCount - 1));
+            const name = i === 0 ? "起点" : i === featurePointCount - 1 ? "终点" : `${i + 1}点`;
+            keyPoints.push({ param, name });
+        }
 
         // 获取原始的两个形状
         const shapes = this.stepDatas[0].shapes.map((x) => x.shape);
@@ -162,6 +195,12 @@ export class FeaturePointCommand extends MultistepCommand {
                 // 创建点节点
                 const pointNode = new PointNode(this.document, point);
                 pointNode.name = `${baseName}_${keyPoint.name}`;
+
+                // 如果是短边的特征点，设置为不可见（不显示在项目和属性面板中）
+                if (hidePoints) {
+                    pointNode.visible = false;
+                }
+
                 this.document.addNode(pointNode);
             }
         }

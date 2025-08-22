@@ -52,6 +52,14 @@ export const selectedEdgeMaterial = new LineMaterial({
     polygonOffsetUnits: -4,
 });
 
+// 监听selectedEdgeColor变化并更新材质
+VisualConfig.onPropertyChanged((property: keyof VisualItemConfig) => {
+    if (property === "selectedEdgeColor") {
+        selectedEdgeMaterial.color.set(VisualConfig.selectedEdgeColor);
+        getCurrentApplication()?.views.forEach((x) => x.update());
+    }
+});
+
 export const faceTransparentMaterial = new MeshLambertMaterial({
     transparent: true,
     side: DoubleSide,

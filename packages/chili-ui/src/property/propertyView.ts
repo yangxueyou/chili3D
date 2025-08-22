@@ -64,19 +64,21 @@ export class PropertyView extends HTMLElement {
                 findPropertyControl(document, nodes, x),
             );
         } else if (nodes[0] instanceof Node) {
-            controls = Property.getOwnProperties(Node.prototype).map((x) =>
-                findPropertyControl(document, nodes, x),
-            );
+            // 获取节点的所有属性，包括继承的属性
+            const allProperties = Property.getProperties(Object.getPrototypeOf(nodes[0]));
+            controls = allProperties.map((x) => findPropertyControl(document, nodes, x));
         }
 
         this.panel.append(div({ className: style.properties }, ...controls));
     }
 
     private addGeometry(nodes: INode[], document: IDocument) {
-        const geometries = nodes.filter((x) => x instanceof VisualNode || x instanceof GroupNode);
-        if (geometries.length === 0 || !this.isAllElementsOfTypeFirstElement(geometries)) return;
-        this.addTransform(document, geometries);
-        this.addParameters(geometries, document);
+        const geometries = nodes.filter((x) => x instanceof VisualNode);
+        if (geometries.length === 0) return;
+
+        // 对于VisualNode，我们已经在addModel中处理了所有属性
+        // 这里不需要重复处理
+        return;
     }
 
     private addTransform(document: IDocument, geometries: (VisualNode | GroupNode)[]) {

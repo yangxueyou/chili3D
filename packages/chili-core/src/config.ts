@@ -10,7 +10,7 @@ export class VisualItemConfig extends Observable {
     defaultFaceColor = 0xdedede;
     highlightEdgeColor = 0x33ff33;
     highlightFaceColor = 0x99ff00;
-    selectedEdgeColor = 0x33ff33;
+    selectedEdgeColor = 0xff0000; // 改为红色
     selectedFaceColor = 0x33ff33;
     editVertexSize = 7;
     editVertexColor = 0x33ff33;
